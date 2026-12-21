@@ -9,6 +9,7 @@ import argparse, csv, json, os, sys, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
+ORDER = {'waitlist_offers': 'token', 'attendance': 'person_id'}   # 그 외 표는 id 순서
 TABLES = ['sessions', 'registrations', 'waitlist', 'waitlist_offers', 'walkins', 'attendance', 'audit_log', 'consult_slots', 'consult_bookings']
 
 
@@ -126,7 +127,7 @@ def fetch_all(url, key):
     for t in TABLES:
         rows, start = [], 0
         while True:
-            req = urllib.request.Request(f'{url}/rest/v1/{t}?select=*&order=1', headers={
+            req = urllib.request.Request(f'{url}/rest/v1/{t}?select=*&order={ORDER.get(t, "id")}', headers={
                 'apikey': key, 'Authorization': f'Bearer {key}', 'Range-Unit': 'items', 'Range': f'{start}-{start + 999}'})
             with urllib.request.urlopen(req, timeout=60) as r:
                 chunk = json.load(r)
