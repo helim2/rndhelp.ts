@@ -42,7 +42,7 @@ function drawReg() {
   $('#fSess').onchange = e => { curSess = e.target.value; drawReg(); };
   const paint = () => { const q = $('#fQ').value.trim().replace(/-/g, '');
     $('#regRows').innerHTML = rows.filter(r => !q || (r.name + r.phone + r.org_name + r.id).includes(q)).map(r => `<tr>
-      <td class="mute">${esc(r.id)}</td><td>${esc(r.session_id)}</td><td>${esc(r.name)}</td><td>${esc(fmtPhone(r.phone))}</td><td>${esc(r.org_name)}</td>
+      <td class="mute">${esc(r.id)}</td><td>${esc(r.session_id)}</td><td>${esc(r.name)}</td><td>${esc(fmtPhone(r.phone))}</td><td>${esc(r.org_name)}${r.other_project ? ' <span class="badge closed" title="우리 법인 배정 과제가 아님">타 법인 과제</span>' : ''}</td>
       <td><span class="badge ${r.status === 'CONFIRMED' ? 'open' : 'closed'}">${r.status === 'CONFIRMED' ? '신청완료' : '취소'}</span></td><td>${esc(r.memo)}</td>
       <td style="white-space:nowrap">${r.status === 'CONFIRMED' ? `<button class="small ghost" data-a="move" data-id="${esc(r.id)}">회차 변경</button> <button class="small ghost" data-a="memo" data-id="${esc(r.id)}">비고</button> <button class="small danger" data-a="cancel" data-id="${esc(r.id)}">취소</button>` : ''}</td></tr>`).join('');
     $$('#regRows button').forEach(b => b.onclick = () => regAction(b.dataset.a, b.dataset.id)); };
@@ -62,7 +62,7 @@ function drawWl() {
   const off = Object.fromEntries(D.offers.map(o => [o.waitlist_id, o]));
   $('#t-wl').innerHTML = `<h2>대기자</h2><div class="scroll"><table><thead><tr><th>대기번호</th><th>순번</th><th>성명</th><th>휴대폰</th><th>상태</th><th>안내</th><th></th></tr></thead><tbody>` +
     D.waitlist.map(w => { const o = off[w.id];
-      return `<tr><td class="mute">${esc(w.id)}</td><td>${w.seq}</td><td>${esc(w.name)}</td><td>${esc(fmtPhone(w.phone))}</td><td>${esc(w.status)}</td>
+      return `<tr><td class="mute">${esc(w.id)}</td><td>${w.seq}</td><td>${esc(w.name)}${w.other_project ? ' <span class="badge closed">타 법인 과제</span>' : ''}</td><td>${esc(fmtPhone(w.phone))}</td><td>${esc(w.status)}</td>
       <td>${o ? esc(o.status) + (o.status === 'OFFERED' ? '<br><span class="mute">~' + esc(kst(o.expires_at)) + '</span>' : '') : ''}</td>
       <td style="white-space:nowrap">${w.status === 'WAITING' ? `<button class="small" data-a="ok" data-id="${esc(w.id)}">승인</button> <button class="small danger" data-a="no" data-id="${esc(w.id)}">취소</button>` : ''}${o && o.status === 'OFFERED' ? ` <button class="small ghost" data-a="link" data-id="${esc(w.id)}">안내 링크 복사</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
   $$('#t-wl button').forEach(b => b.onclick = async () => {

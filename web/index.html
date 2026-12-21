@@ -25,8 +25,10 @@
     </div>
     <div id="projectMsg" class="msg hide"></div>
     <div class="grid two" style="margin-top:12px">
-      <div><label for="org" class="req">연구개발기관명</label><select id="org" disabled><option value="">과제번호를 먼저 조회해 주세요</option></select></div>
-      <div><label for="agency" class="req">전문기관</label><input id="agency" readonly placeholder="자동 선택"></div>
+      <div><label for="org" class="req">연구개발기관명</label><select id="org" disabled><option value="">과제번호를 먼저 조회해 주세요</option></select>
+        <input id="orgText" class="hide" maxlength="100" placeholder="연구개발기관명을 직접 입력해 주세요"></div>
+      <div><label for="agency" class="req">전문기관</label><input id="agency" readonly placeholder="자동 선택">
+        <select id="agencySel" class="hide"></select></div>
       <div><label for="name" class="req">성명</label><input id="name" maxlength="50" autocomplete="name"></div>
       <div><label for="phone" class="req">휴대폰번호</label><input id="phone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
       <div style="grid-column:1/-1"><label for="email" class="req">이메일</label><input id="email" type="email" maxlength="254" autocomplete="email"></div>
@@ -97,14 +99,28 @@ async function loadSessions() {
   renderSessions(); updateButton();
 }
 
+const AGENCIES = ['한국산업기술기획평가원(KEIT)','한국산업기술진흥원(KIAT)','한국에너지기술평가원(KETEP)','한국보건산업진흥원(KHIDI)','중소기업기술정보진흥원(TIPA)','한국환경산업기술원(KEITI)','농림식품기술기획평가원(IPET)','국토교통과학기술진흥원(KAIA)','해양수산과학기술진흥원(KIMST)','정보통신기획평가원(IITP)','우주항공청(KASA)','과학기술사업화진흥원(COMPA)','한국산업안전보건공단(KOSHA)','기타(모름)'];
+function resetOrgInputs() {
+  $('#org').innerHTML = '<option value="">과제번호를 먼저 조회해 주세요</option>'; $('#org').disabled = true; $('#org').classList.remove('hide');
+  $('#orgText').classList.add('hide'); $('#orgText').value = ''; $('#agency').classList.remove('hide'); $('#agency').value = '';
+  $('#agencySel').classList.add('hide'); $('#agencySel').innerHTML = '';
+}
+const orgValue = () => (project && project.other) ? $('#orgText').value.trim() : $('#org').value;
+const agencyValue = () => (project && project.other) ? $('#agencySel').value : $('#agency').value;
 $('#btnProject').addEventListener('click', async () => {
   const v = $('#project').value.trim(), m = $('#projectMsg');
-  project = null; $('#org').innerHTML = '<option value="">과제번호를 먼저 조회해 주세요</option>'; $('#org').disabled = true; $('#agency').value = '';
+  project = null; resetOrgInputs();
   if (!v) return show(m, 'err', '과제번호를 입력해 주세요.');
   const r = await rpc('check_project', { p_project: v });
   if (!r.success) return show(m, 'err', r.message);
   if (!r.data.eligible) return show(m, 'err', r.message);
   project = r.data;
+  if (r.data.other) {      // 우리 법인 배정 과제가 아님 → 직접 입력
+    $('#org').classList.add('hide'); $('#orgText').classList.remove('hide'); $('#agency').classList.add('hide');
+    $('#agencySel').classList.remove('hide');
+    $('#agencySel').innerHTML = '<option value="">전문기관을 선택해 주세요 (모르면 기타)</option>' + AGENCIES.map(a => `<option>${esc(a)}</option>`).join('');
+    show(m, 'info', '⚠ ' + r.message); return;
+  }
   $('#org').innerHTML = '<option value="">연구개발기관을 선택해 주세요</option>' + r.data.organizations.map(o => `<option>${esc(o)}</option>`).join('');
   $('#org').disabled = false; $('#agency').value = r.data.agencyName;
   show(m, 'ok', r.message);
@@ -119,13 +135,16 @@ $('#btnSubmit').addEventListener('click', async () => {
   $$('.bad').forEach(x => x.classList.remove('bad'));
   if (!$('#project').value.trim()) return need('project', '과제번호를 입력해 주세요. (필수)');
   if (!project) return need('project', '과제번호를 입력한 뒤 [과제 조회] 버튼을 눌러 주세요.');
-  if (!$('#org').value) return need('org', '연구개발기관명을 선택해 주세요. (필수)');
+  if (project.other) {
+    if (!$('#orgText').value.trim()) return need('orgText', '연구개발기관명을 입력해 주세요. (필수)');
+    if (!$('#agencySel').value) return need('agencySel', '전문기관을 선택해 주세요. 모르면 [기타(모름)]을 선택하세요. (필수)');
+  } else if (!$('#org').value) return need('org', '연구개발기관명을 선택해 주세요. (필수)');
   if (!$('#name').value.trim()) return need('name', '성명을 입력해 주세요. (필수)');
   if ($('#phone').value.replace(/\D/g, '').length !== 11) return need('phone', '휴대폰번호 11자리를 입력해 주세요. (예: 010-1234-5678)');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('#email').value.trim())) return need('email', '올바른 이메일 주소를 입력해 주세요. (필수)');
   if (!$('#consent').checked) return need('consent', '개인정보 수집·이용에 동의해 주세요. (필수)');
-  const payload = { sessionId: s.sessionId, projectId: $('#project').value.trim(), organizationName: $('#org').value,
-    agencyName: $('#agency').value, name: $('#name').value.trim(), phone: $('#phone').value, email: $('#email').value.trim(),
+  const payload = { sessionId: s.sessionId, projectId: $('#project').value.trim(), organizationName: orgValue(),
+    agencyName: agencyValue(), name: $('#name').value.trim(), phone: $('#phone').value, email: $('#email').value.trim(),
     privacyConsent: $('#consent').checked, requestKey };
   btn.disabled = true;
   const waiting = !s.isOpen;

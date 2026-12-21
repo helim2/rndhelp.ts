@@ -37,15 +37,15 @@ def build_tabs(db):
         for s in sorted(db['sessions'], key=lambda x: x['event_at'])]
 
     tabs['신청자'] = [['접수번호', '신청일시', '회차ID', '과제번호', '성명', '연구개발기관명', '전문기관', '휴대폰번호',
-                    '이메일주소', '상태', '취소일시', '개인정보동의', '동의일시', '비고']] + [
+                    '이메일주소', '상태', '취소일시', '개인정보동의', '동의일시', '비고', '타법인과제']] + [
         [r['id'], ts(r['created_at']), r['session_id'], r['project_no'], r['name'], r['org_name'], r['agency'], r['phone'],
-         r['email'], r['status'], ts(r['canceled_at']), yn(r['consent']), ts(r['consent_at']), r['memo']]
+         r['email'], r['status'], ts(r['canceled_at']), yn(r['consent']), ts(r['consent_at']), r['memo'], yn(r.get('other_project'))]
         for r in sorted(db['registrations'], key=lambda x: x['created_at'])]
 
     tabs['대기자'] = [['대기접수번호', '접수일시', '회차ID', '발급순번', '과제번호', '전문기관', '연구개발기관명', '성명', '휴대폰번호',
-                    '이메일주소', '상태', '취소일시', '승인일시', '확정접수번호', '개인정보동의', '동의일시']] + [
+                    '이메일주소', '상태', '취소일시', '승인일시', '확정접수번호', '개인정보동의', '동의일시', '타법인과제']] + [
         [w['id'], ts(w['created_at']), w['session_id'], w['seq'], w['project_no'], w['agency'], w['org_name'], w['name'], w['phone'],
-         w['email'], w['status'], ts(w['canceled_at']), ts(w['approved_at']), w['confirmed_reg'] or '', yn(w['consent']), ts(w['consent_at'])]
+         w['email'], w['status'], ts(w['canceled_at']), ts(w['approved_at']), w['confirmed_reg'] or '', yn(w['consent']), ts(w['consent_at']), yn(w.get('other_project'))]
         for w in sorted(db['waitlist'], key=lambda x: (x['session_id'], x['seq']))]
 
     # 제안 링크용 토큰은 보안상 시트에 내보내지 않습니다.

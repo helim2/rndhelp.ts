@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP on
 create or replace function t_assert(cond boolean, label text) returns void language plpgsql as $$
 begin if cond is not true then raise exception 'FAIL: %', label; end if; raise notice 'ok  - %', label; end $$;
+update settings set value = 'off' where key = 'allow_other_projects';   -- 기존 규칙 시험은 엄격 모드로
 create or replace function t_reg(sid text, nm text, ph text, k text default null) returns jsonb language sql as $$
   select submit_registration(jsonb_build_object('sessionId',sid,'projectId','p-001','name',nm,'organizationName','(주)에이','agencyName','한국산업기술기획평가원(KEIT)',
    'phone',ph,'email',nm||'@ex.com','privacyConsent',true,'requestKey',k)) $$;
