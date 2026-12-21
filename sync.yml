@@ -1,0 +1,32 @@
+name: 구글시트 동기화
+on:
+  schedule:
+    - cron: '*/15 * * * *'     # 15분마다 (GitHub 사정에 따라 몇 분 지연될 수 있음)
+  workflow_dispatch: {}         # Actions 탭에서 '지금 실행' 가능
+concurrency:
+  group: sheet-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+    steps:
+      - name: 설정 확인
+        run: |
+          if [ -z "$SHEET_ID" ]; then echo '시트 연결 전(Secrets 미등록)이라 건너뜁니다.'; fi
+      - uses: actions/checkout@v4
+        if: env.SHEET_ID != ''
+      - uses: actions/setup-python@v5
+        if: env.SHEET_ID != ''
+        with: { python-version: '3.12' }
+      - run: pip install -r sync/requirements.txt
+        if: env.SHEET_ID != ''
+      - run: python sync/sync_sheet.py
+        if: env.SHEET_ID != ''
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}

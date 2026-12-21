@@ -1,0 +1,17 @@
+name: DB 규칙 테스트
+on:
+  push: { paths: ['supabase/**'] }
+  pull_request: { paths: ['supabase/**'] }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pw }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: pw }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh supabase/tests/run.sh
