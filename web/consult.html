@@ -36,8 +36,8 @@ dialog{border:0;border-radius:14px;max-width:560px;width:calc(100% - 24px);paddi
     <h2>본인 확인</h2>
     <p class="mute" style="margin-top:0">설명회 신청 시 입력한 성명과 휴대폰번호를 입력해 주세요.</p>
     <div class="grid two">
-      <div><label for="idName">성명</label><input id="idName" maxlength="50" autocomplete="name"></div>
-      <div><label for="idPhone">휴대폰번호</label><input id="idPhone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
+      <div><label for="idName" class="req">성명</label><input id="idName" maxlength="50" autocomplete="name"></div>
+      <div><label for="idPhone" class="req">휴대폰번호</label><input id="idPhone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
     </div>
     <div style="margin-top:12px"><button id="btnId">확인</button></div>
     <div id="idMsg" class="msg hide"></div>
@@ -167,7 +167,7 @@ $('#qSave').onclick = async () => {
   } catch (e) { show($('#qMsg'), 'err', e.message); } finally { btn.disabled = false; }
 };
 
-$('#btnId').onclick = () => { who = { name: $('#idName').value.trim(), phone: $('#idPhone').value }; load(true); };
+$('#btnId').onclick = () => { if (!$('#idName').value.trim() || $('#idPhone').value.replace(/\D/g,'').length !== 11) return show($('#idMsg'), 'err', !$('#idName').value.trim() ? '성명을 입력해 주세요. (필수)' : '휴대폰번호 11자리를 입력해 주세요. (필수)'); who = { name: $('#idName').value.trim(), phone: $('#idPhone').value }; load(true); };
 $('#idPhone').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnId').click(); });
 </script>
 </body></html>

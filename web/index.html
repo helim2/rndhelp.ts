@@ -18,21 +18,22 @@
 
   <section class="card" id="formCard">
     <h2>2. 신청 정보 입력</h2>
+    <p class="req-note"><b>*</b> 표시는 필수 입력 항목입니다.</p>
     <div class="row">
-      <div><label for="project">과제번호</label><input id="project" autocomplete="off" inputmode="text" maxlength="100"></div>
+      <div><label for="project" class="req">과제번호</label><input id="project" autocomplete="off" inputmode="text" maxlength="100"></div>
       <button id="btnProject" class="ghost" type="button">과제 조회</button>
     </div>
     <div id="projectMsg" class="msg hide"></div>
     <div class="grid two" style="margin-top:12px">
-      <div><label for="org">연구개발기관명</label><select id="org" disabled><option value="">과제번호를 먼저 조회해 주세요</option></select></div>
-      <div><label for="agency">전문기관</label><input id="agency" readonly placeholder="자동 선택"></div>
-      <div><label for="name">성명</label><input id="name" maxlength="50" autocomplete="name"></div>
-      <div><label for="phone">휴대폰번호</label><input id="phone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
-      <div style="grid-column:1/-1"><label for="email">이메일</label><input id="email" type="email" maxlength="254" autocomplete="email"></div>
+      <div><label for="org" class="req">연구개발기관명</label><select id="org" disabled><option value="">과제번호를 먼저 조회해 주세요</option></select></div>
+      <div><label for="agency" class="req">전문기관</label><input id="agency" readonly placeholder="자동 선택"></div>
+      <div><label for="name" class="req">성명</label><input id="name" maxlength="50" autocomplete="name"></div>
+      <div><label for="phone" class="req">휴대폰번호</label><input id="phone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
+      <div style="grid-column:1/-1"><label for="email" class="req">이메일</label><input id="email" type="email" maxlength="254" autocomplete="email"></div>
     </div>
     <label style="margin-top:14px;display:flex;gap:8px;align-items:flex-start;color:var(--ink)">
       <input id="consent" type="checkbox" style="width:auto;margin-top:5px">
-      <span>개인정보 수집·이용에 동의합니다. (성명·소속·연락처·이메일을 설명회 운영 및 안내 목적으로 수집하며, 행사 종료 후 3개월간 보관한 뒤 파기합니다.)</span>
+      <span><b style="color:#d92d20">*</b> 개인정보 수집·이용에 동의합니다. <b style="color:#d92d20">(필수)</b> (성명·소속·연락처·이메일을 설명회 운영 및 안내 목적으로 수집하며, 행사 종료 후 3개월간 보관한 뒤 파기합니다.)</span>
     </label>
     <div style="margin-top:14px"><button id="btnSubmit" disabled>회차를 선택해 주세요</button></div>
     <div id="result" class="msg hide"></div>
@@ -41,8 +42,8 @@
   <section class="card" id="lookup">
     <h2>내 신청 조회·취소</h2>
     <div class="grid two">
-      <div><label for="lkName">성명</label><input id="lkName" maxlength="50"></div>
-      <div><label for="lkPhone">휴대폰번호</label><input id="lkPhone" inputmode="numeric" placeholder="010-1234-5678"></div>
+      <div><label for="lkName" class="req">성명</label><input id="lkName" maxlength="50"></div>
+      <div><label for="lkPhone" class="req">휴대폰번호</label><input id="lkPhone" inputmode="numeric" placeholder="010-1234-5678"></div>
     </div>
     <div style="margin-top:12px"><button id="btnLookup">조회</button></div>
     <div id="lkMsg" class="msg hide"></div>
@@ -109,11 +110,18 @@ bindPhone($('#phone')); bindPhone($('#lkPhone'));
 $('#btnSubmit').addEventListener('click', async () => {
   const s = sessions.find(x => x.sessionId === selected), out = $('#result'), btn = $('#btnSubmit');
   if (!s) return;
-  if (!project) return show(out, 'err', '과제번호를 조회해 주세요.');
+  const need = (id, msg) => { const el = $('#' + id); el.classList.add('bad'); el.focus(); show(out, 'err', msg); return false; };
+  $$('.bad').forEach(x => x.classList.remove('bad'));
+  if (!$('#project').value.trim()) return need('project', '과제번호를 입력해 주세요. (필수)');
+  if (!project) return need('project', '과제번호를 입력한 뒤 [과제 조회] 버튼을 눌러 주세요.');
+  if (!$('#org').value) return need('org', '연구개발기관명을 선택해 주세요. (필수)');
+  if (!$('#name').value.trim()) return need('name', '성명을 입력해 주세요. (필수)');
+  if ($('#phone').value.replace(/\D/g, '').length !== 11) return need('phone', '휴대폰번호 11자리를 입력해 주세요. (예: 010-1234-5678)');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('#email').value.trim())) return need('email', '올바른 이메일 주소를 입력해 주세요. (필수)');
+  if (!$('#consent').checked) return need('consent', '개인정보 수집·이용에 동의해 주세요. (필수)');
   const payload = { sessionId: s.sessionId, projectId: $('#project').value.trim(), organizationName: $('#org').value,
     agencyName: $('#agency').value, name: $('#name').value.trim(), phone: $('#phone').value, email: $('#email').value.trim(),
     privacyConsent: $('#consent').checked, requestKey };
-  if (!payload.organizationName) return show(out, 'err', '연구개발기관을 선택해 주세요.');
   btn.disabled = true;
   const waiting = !s.isOpen;
   const r = await rpc(waiting ? 'submit_waitlist' : 'submit_registration', { p: payload });

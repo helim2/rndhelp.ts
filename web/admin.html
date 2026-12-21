@@ -26,9 +26,9 @@ async function refresh() {
   drawSum(sum); drawReg(); drawWl(); drawSes(); await drawCon();
 }
 function drawSum(sum) {
-  $('#t-sum').innerHTML = `<h2>회차별 현황</h2><div class="scroll"><table><thead><tr><th>회차</th><th>일시</th><th>정원</th><th>신청</th><th>잔여</th><th>대기</th><th>안내 중</th><th>사전 참석</th><th>대리 참석</th><th>현장 참석</th><th>총 참석</th><th>참석률</th></tr></thead><tbody>` +
+  $('#t-sum').innerHTML = `<h2>회차별 현황</h2><div class="scroll"><table><thead><tr><th>회차</th><th>일시</th><th>정원</th><th>신청</th><th>잔여<br><span class="mute">(안내 중 제외)</span></th><th>대기</th><th>안내 중</th><th>사전 참석</th><th>대리 참석</th><th>현장 참석</th><th>총 참석</th><th>참석률</th></tr></thead><tbody>` +
     sum.map(s => { const tot = s.preAttended + s.proxyAttended + s.walkinAttended, reg = s.confirmed + 0;
-      return `<tr><td>${esc(s.sessionName)}</td><td>${esc(kst(s.eventAt))}</td><td>${s.capacity}</td><td>${s.confirmed}</td><td>${s.capacity - s.confirmed}</td><td>${s.queue}</td><td>${s.held}</td>
+      return `<tr><td>${esc(s.sessionName)}</td><td>${esc(kst(s.eventAt))}</td><td>${s.capacity}</td><td>${s.confirmed}</td><td>${Math.max(0, s.capacity - s.confirmed - s.held)}</td><td>${s.queue}</td><td>${s.held}</td>
       <td>${s.preAttended}</td><td>${s.proxyAttended}</td><td>${s.walkinAttended}</td><td><strong>${tot}</strong></td><td>${reg ? Math.round((s.preAttended + s.proxyAttended) / reg * 100) + '%' : ''}</td></tr>`; }).join('') +
     `</tbody></table></div><p class="mute">참석률 = (사전 참석 + 대리 참석) ÷ 사전 신청 인원. 현장접수는 분모에 포함하지 않습니다.</p>
     <button id="btnOffers" class="ghost">대기자 제안 지금 실행</button>`;
@@ -64,8 +64,16 @@ function drawWl() {
     D.waitlist.map(w => { const o = off[w.id];
       return `<tr><td class="mute">${esc(w.id)}</td><td>${w.seq}</td><td>${esc(w.name)}</td><td>${esc(fmtPhone(w.phone))}</td><td>${esc(w.status)}</td>
       <td>${o ? esc(o.status) + (o.status === 'OFFERED' ? '<br><span class="mute">~' + esc(kst(o.expires_at)) + '</span>' : '') : ''}</td>
-      <td style="white-space:nowrap">${w.status === 'WAITING' ? `<button class="small" data-a="ok" data-id="${esc(w.id)}">승인</button> <button class="small danger" data-a="no" data-id="${esc(w.id)}">취소</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
+      <td style="white-space:nowrap">${w.status === 'WAITING' ? `<button class="small" data-a="ok" data-id="${esc(w.id)}">승인</button> <button class="small danger" data-a="no" data-id="${esc(w.id)}">취소</button>` : ''}${o && o.status === 'OFFERED' ? ` <button class="small ghost" data-a="link" data-id="${esc(w.id)}">안내 링크 복사</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
   $$('#t-wl button').forEach(b => b.onclick = async () => {
+    if (b.dataset.a === 'link') {
+      const r = await rpc('admin_offer_link', { p_wait: b.dataset.id });
+      if (!r.success) return note(false, r.message);
+      const url = location.href.replace(/admin\.html.*$/, '') + 'offer.html?token=' + r.data.token;
+      try { await navigator.clipboard.writeText(url); note(true, '안내 링크를 복사했습니다. 대기자에게 문자·카톡 등으로 전달하세요. (만료: ' + kst(r.data.expiresAt) + ')'); }
+      catch (e) { prompt('아래 링크를 복사하세요', url); }
+      return;
+    }
     if (!confirm(b.dataset.id + (b.dataset.a === 'ok' ? ' 승인할까요? (첫 번째 대기자만 가능)' : ' 대기를 취소할까요?'))) return;
     const r = await rpc(b.dataset.a === 'ok' ? 'admin_approve_waitlist' : 'admin_cancel_waitlist', { p_id: b.dataset.id }); note(r.success, r.message); if (r.success) refresh(); });
 }
@@ -93,7 +101,7 @@ function drawSes() {
 }
 
 async function drawCon() {
-  let C; try { C = await rpcRaw('admin_consult_list'); } catch (e) { $('#t-con').textContent = '상담 정보를 불러오지 못했습니다.'; return; }
+  let C; try { C = await rpcRaw('admin_consult_list'); } catch (e) { $('#t-con').textContent = '상담 정보를 불러오지 못했습니다. (' + (e.code || '') + ' ' + (e.message || '') + ')'; return; }
   const locs = [...new Set(D.sessions.map(s => s.location))];
   const books = C.bookings.filter(b => b.status === 'BOOKED');
   $('#t-con').innerHTML = `<h2>1:1 상담 시간대 만들기</h2>

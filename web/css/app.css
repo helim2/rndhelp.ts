@@ -40,3 +40,9 @@ th{background:#f0f3f8;position:sticky;top:0}
 .tabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 @media (max-width:600px){main{padding:12px 8px}.card{padding:14px}}
+
+label.req::after,.req-mark{content:' *';color:#d92d20;font-weight:700}
+.req-mark::before{content:'*'}
+.req-note{font-size:13px;color:var(--mute);margin:-4px 0 10px}
+.req-note b{color:#d92d20}
+input.bad,select.bad{border-color:#d92d20;outline:2px solid #fbc9c4}
