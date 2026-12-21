@@ -5,7 +5,7 @@
 - 필요한 환경변수: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GOOGLE_SERVICE_ACCOUNT_JSON, SHEET_ID
 - 시험 실행: python sync_sheet.py --fixture data.json --out-dir out/   (구글·네트워크 없이 CSV 로 저장)
 """
-import argparse, csv, json, os, sys, urllib.parse, urllib.request
+import argparse, csv, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
@@ -145,10 +145,20 @@ def fetch_all(url, key):
     return out
 
 
+def clean_sheet_id(v):
+    """SHEET_ID 에 주소 전체나 공백이 들어가 있어도 ID 만 뽑아 냄."""
+    v = (v or '').strip()
+    m = re.search(r'/d/([A-Za-z0-9_-]+)', v)
+    v = m.group(1) if m else v
+    if not re.fullmatch(r'[A-Za-z0-9_-]{20,}', v):
+        raise SystemExit('SHEET_ID 값이 올바른 구글시트 ID가 아닙니다. 주소의 /d/ 와 /edit 사이 글자만 넣어 주세요. (현재 길이 %d)' % len(v))
+    return v
+
+
 def write_sheet(tabs, sheet_id, sa_json):
     import gspread  # 지연 import: 시험 실행에는 필요 없음
-    gc = gspread.service_account_from_dict(json.loads(sa_json))
-    sh = gc.open_by_key(sheet_id)
+    gc = gspread.service_account_from_dict(json.loads(sa_json.strip()))
+    sh = gc.open_by_key(clean_sheet_id(sheet_id))
     existing = {w.title: w for w in sh.worksheets()}
     for name, values in tabs.items():
         ws = existing.get(name) or sh.add_worksheet(title=name, rows=max(len(values) + 50, 100), cols=max(len(values[0]), 10))
