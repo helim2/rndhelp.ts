@@ -10,7 +10,7 @@
 .st{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}.st.W{background:#fff0d6;color:#8a5a00}.st.D{background:#dff5e8;color:#16794a}.st.N{background:#fde4e4;color:#b42318}.st.C{background:#e8ebf0;color:#667085}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 </style></head>
-<body><header class="top"><h1>1:1 상담 · 내 상담</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="report.html">결과서 목록</a> <a href="staff.html">현장 화면</a> <a href="admin.html">관리자 화면</a></nav></header>
+<body><header class="top"><h1>1:1 상담 · 내 상담</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="manage.html">통합 관리 화면</a> <a href="report.html">결과서 목록</a> <a href="staff.html">현장 화면</a> <a href="admin.html">관리자 화면</a></nav></header>
 <main><div id="gateSlot"></div>
 <div id="app" class="hide">
   <div class="card">
@@ -71,7 +71,7 @@ function draw() {
         ${b.result === 'DONE' ? '' : `<button class="small" data-r="DONE" data-id="${b.id}" style="background:var(--ok)">✓ 상담 완료</button>`}
         ${b.result === 'NOSHOW' ? '' : `<button class="small ghost" data-r="NOSHOW" data-id="${b.id}" style="color:var(--bad);border-color:var(--bad)">✕ 불참</button>`}
         ${b.result ? `<button class="small ghost" data-r="" data-id="${b.id}">예정으로 되돌리기</button>` : ''}
-        <a class="btnlink" href="report.html?b=${b.id}">결과서 ${b.reportStatus === 'FINAL' ? '보기(확정됨)' : b.reportStatus === 'DRAFT' ? '이어쓰기(임시저장)' : '작성'}</a></div>` : ''}</div>`; }).join('')
+        <a class="btnlink" target="_blank" href="report.html?b=${b.id}">결과서 ${b.reportStatus === 'FINAL' ? '보기(확정됨)' : b.reportStatus === 'DRAFT' ? '이어쓰기(임시저장)' : '작성'}</a></div>` : ''}</div>`; }).join('')
     || '<p class="mute">해당하는 상담이 없습니다.</p>';
   $$('#list [data-r]').forEach(x => x.onclick = async () => {
     if (x.dataset.r === 'NOSHOW' && !confirm('불참으로 처리할까요?')) return;
