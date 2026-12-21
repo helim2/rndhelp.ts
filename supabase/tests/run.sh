@@ -3,6 +3,6 @@
 set -e
 D=$(dirname "$0")
 dropdb --if-exists seol_t; createdb seol_t
-for f in $D/00_stub_supabase.sql $D/../migrations/0001_schema.sql $D/../migrations/0002_functions.sql $D/../migrations/0003_admin_lists_cron.sql $D/../migrations/0004_consult.sql $D/../migrations/0005_offer_link.sql $D/../migrations/0006_grants.sql $D/helpers_admin.sql $D/01_rules.sql $D/02_permissions.sql $D/03_consult.sql $D/04_offer_link.sql; do
+for f in $D/00_stub_supabase.sql $D/../migrations/0001_schema.sql $D/../migrations/0002_functions.sql $D/../migrations/0003_admin_lists_cron.sql $D/../migrations/0004_consult.sql $D/../migrations/0005_offer_link.sql $D/../migrations/0006_grants.sql $D/../migrations/0007_storage_staff.sql $D/../migrations/0008_report.sql $D/helpers_admin.sql $D/01_rules.sql $D/02_permissions.sql $D/03_consult.sql $D/04_offer_link.sql $D/05_report.sql; do
   [ -f "$f" ] && psql -v ON_ERROR_STOP=1 -q -d seol_t -f "$f" 2>&1 | sed 's/^psql:[^ ]* //'
 done

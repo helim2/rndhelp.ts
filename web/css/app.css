@@ -46,3 +46,4 @@ label.req::after,.req-mark{content:' *';color:#d92d20;font-weight:700}
 .req-note{font-size:13px;color:var(--mute);margin:-4px 0 10px}
 .req-note b{color:#d92d20}
 input.bad,select.bad{border-color:#d92d20;outline:2px solid #fbc9c4}
+a.btnlink{display:inline-block;padding:5px 10px;font-size:13px;border:1px solid var(--brand);border-radius:8px;color:var(--brand);text-decoration:none;background:#fff;margin-right:4px}a.btnlink:hover{background:#f0f5ff}

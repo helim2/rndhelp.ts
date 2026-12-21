@@ -47,6 +47,7 @@ dialog{border:0;border-radius:14px;max-width:560px;width:calc(100% - 24px);paddi
     <div class="card" id="infoCard"></div>
     <div class="card" id="myCard"></div>
     <div class="card" id="pickCard"></div>
+    <div class="card hide" id="repCard"></div>
   </section>
   <div id="toast" class="msg hide"></div>
 
@@ -79,7 +80,14 @@ async function load(first) {
   if (!r.success) { show($('#idMsg'), 'err', r.message); $('#main').classList.add('hide'); return; }
   st = r.data; $('#idMsg').classList.add('hide'); $('#main').classList.remove('hide');
   if (first) $('#idCard').classList.add('hide');
-  draw();
+  draw(); loadReports();
+}
+async function loadReports() {      // 확정된 상담 결과서(PDF) 안내
+  const r = await rpc('consult_report_mine', { p_name: who.name, p_phone: who.phone }), c = $('#repCard');
+  if (!r.success || !r.data.length) { c.classList.add('hide'); return; }
+  c.innerHTML = '<h2>상담 결과서</h2>' + r.data.map(x => `<div class="row" style="align-items:center;margin-bottom:6px"><div>${esc(kst(x.startAt).slice(0, 10))} · ${esc(x.location)} 현장컨설팅 결과서</div>
+    <a class="btnlink" style="flex:0 0 auto;padding:8px 14px;font-size:15px" href="result.html?t=${esc(x.token)}">PDF 받기</a></div>`).join('');
+  c.classList.remove('hide');
 }
 function draw() {
   const open = st.open, b = st.booking, len = st.slots[0] ? minutes(st.slots[0]) : 30;

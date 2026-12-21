@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>상담 결과서</title><link rel="stylesheet" href="css/app.css">
+<style>
+.qa{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#fafbfd}
+.qa textarea{min-height:90px;resize:vertical}.qa .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:700}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.pill.NONE{background:#e8ebf0;color:var(--mute)}.pill.DRAFT{background:#fff0d6;color:var(--warn)}.pill.FINAL{background:#dff5e8;color:var(--ok)}
+.sticky{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 0;margin-top:10px}
+</style></head>
+<body><header class="top"><h1>현장컨설팅 결과서</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="admin.html">관리자 화면</a> <a href="staff.html">현장 화면</a> <a href="report.html">결과서 목록</a></nav></header>
+<main><div id="gateSlot"></div>
+<div id="app" class="hide">
+  <div id="listView" class="card">
+    <h2>상담 결과서 작성 현황</h2>
+    <div class="row" style="margin-bottom:10px">
+      <div><label for="fDate">날짜</label><select id="fDate"></select></div>
+      <div><label for="fState">상태</label><select id="fState"><option value="">전체</option><option value="NONE">미작성</option><option value="DRAFT">임시저장</option><option value="FINAL">확정</option></select></div>
+      <div><label for="fQ">이름·기관 검색</label><input id="fQ" placeholder="검색"></div>
+      <button class="ghost" id="fReload">새로고침</button>
+    </div>
+    <div class="scroll"><table><thead><tr><th>상담 시간</th><th>장소</th><th>성명</th><th>기관</th><th>컨설턴트</th><th>상태</th><th></th></tr></thead><tbody id="listBody"></tbody></table></div>
+  </div>
+
+  <div id="editView" class="hide">
+    <div class="card">
+      <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">결과서 작성 <span id="stPill"></span></h2><button class="ghost small" id="btnBack">← 목록으로</button></div>
+      <p class="mute" id="subTitle" style="margin:6px 0 0"></p>
+    </div>
+    <div class="card">
+      <h2>과제 정보 <span class="mute" style="font-weight:400">(신청 내용에서 자동으로 채워집니다)</span></h2>
+      <div class="grid two">
+        <div><label>전문기관</label><input id="vAgency" readonly></div>
+        <div><label>과제번호</label><input id="vProjectNo" readonly></div>
+        <div><label>연구개발기관</label><input id="vOrg" readonly></div>
+        <div><label>담당자 (이름 / 이메일)</label><input id="vPerson" readonly></div>
+        <div style="grid-column:1/-1"><label for="vProjectName" class="req">과제명</label><input id="vProjectName" maxlength="300" placeholder="신청 정보에 과제명이 없어 직접 입력합니다"></div>
+        <div><label for="vDate" class="req">컨설팅 날짜</label><input id="vDate" type="date"></div>
+        <div><label for="vCons" class="req">컨설턴트 이름</label><input id="vCons" maxlength="50"></div>
+      </div>
+      <div id="imgRow" class="hide" style="margin-top:10px"><button class="ghost small" id="btnImg">🖼 신청자가 첨부한 이미지 보기</button></div>
+    </div>
+    <div class="card">
+      <h2>문의 내용 · 컨설팅 내용</h2>
+      <p class="mute" style="margin-top:0">질문과 답변을 짝으로 적습니다. 질문이 여러 개면 <strong>+ 질문 추가</strong>를 누르세요. 신청자가 미리 적은 질문은 1번 질문에 들어 있습니다.</p>
+      <div id="qaBox"></div>
+      <button class="ghost" id="btnAdd">+ 질문 추가</button>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:flex-start">
+        <button id="btnSave" class="ghost">임시저장</button>
+        <button id="btnFinal">저장하고 확정</button>
+        <button id="btnPdf" class="ghost">PDF 받기</button>
+      </div>
+      <div id="shareBox" class="hide" style="margin-top:12px">
+        <label>신청자(수행기관) 다운로드 링크 — 확정된 결과서만 열립니다</label>
+        <div class="row"><input id="shareUrl" readonly><button class="ghost small" id="btnCopy">링크 복사</button><button class="ghost small" id="btnMail">메일 작성</button><button class="ghost small" id="btnUnfinal" style="color:var(--bad);border-color:var(--bad)">확정 취소</button></div>
+      </div>
+      <div id="msg" class="msg hide"></div>
+    </div>
+  </div>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="js/api.js"></script><script src="js/auth.js"></script>
+<script src="js/vendor/pdf-lib.min.js"></script><script src="js/reportpdf.js"></script>
+<script>
+$('#gateSlot').innerHTML = GATE_HTML;
+const ST = { NONE: '미작성', DRAFT: '임시저장', FINAL: '확정' };
+let LIST = [], cur = null;      // cur: 지금 열린 결과서
+const note = (ok, t) => { show($('#msg'), ok ? 'ok' : 'err', t); if (ok) setTimeout(() => $('#msg').classList.add('hide'), 4000); };
+const day = iso => kst(iso).slice(0, 10);
+
+async function loadList() {
+  try { LIST = await rpcRaw('consult_report_list'); } catch (e) { $('#listBody').innerHTML = '<tr><td colspan="7" class="mute">목록을 불러오지 못했습니다. (' + esc(e.message || e.code || '') + ')</td></tr>'; return; }
+  LIST = LIST.filter(x => x.bookingStatus === 'BOOKED');
+  const dates = [...new Set(LIST.map(x => day(x.startAt)))].sort().reverse(), keep = $('#fDate').value;
+  $('#fDate').innerHTML = '<option value="">전체</option>' + dates.map(d => `<option>${d}</option>`).join('');
+  if (keep && dates.includes(keep)) $('#fDate').value = keep;
+  drawList();
+}
+function drawList() {
+  const d = $('#fDate').value, s = $('#fState').value, q = $('#fQ').value.trim();
+  const rows = LIST.filter(x => (!d || day(x.startAt) === d) && (!s || x.reportStatus === s) && (!q || (x.name + x.org).includes(q)));
+  $('#listBody').innerHTML = rows.map(x => `<tr><td>${esc(kst(x.startAt))}</td><td>${esc(x.location)}</td><td>${esc(x.name)}</td><td>${esc(x.org)}</td><td>${esc(x.consultant)}</td>
+    <td><span class="pill ${x.reportStatus}">${ST[x.reportStatus]}</span></td><td><button class="small" data-b="${x.id}">${x.reportStatus === 'NONE' ? '작성' : '열기'}</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="mute">해당하는 상담이 없습니다.</td></tr>';
+  $$('#listBody [data-b]').forEach(b => b.onclick = () => openReport(+b.dataset.b));
+}
+
+function qaHtml(items) {
+  return items.map((it, i) => `<div class="qa" data-i="${i}"><div class="hd"><span>${i + 1}번</span>${items.length > 1 ? `<button class="small ghost" data-del="${i}" style="color:var(--bad)">삭제</button>` : ''}</div>
+    <label>문의 내용 (질문 ${i + 1})</label><textarea data-f="q" maxlength="4000">${esc(it.q)}</textarea>
+    <label style="margin-top:8px">컨설팅 내용 (답변 ${i + 1})</label><textarea data-f="a" maxlength="8000" style="min-height:130px">${esc(it.a)}</textarea></div>`).join('');
+}
+function readItems() { return $$('#qaBox .qa').map(b => ({ q: $('[data-f=q]', b).value, a: $('[data-f=a]', b).value })); }
+function drawQa(items) {
+  $('#qaBox').innerHTML = qaHtml(items);
+  $$('#qaBox [data-del]').forEach(b => b.onclick = () => { const it = readItems(); it.splice(+b.dataset.del, 1); drawQa(it); });
+}
+function current() {       // 화면 입력값 → 저장/PDF 용 데이터
+  return { ...cur, projectName: $('#vProjectName').value.trim(), consultDate: $('#vDate').value, consultantName: $('#vCons').value.trim(), items: readItems().filter(x => x.q.trim() || x.a.trim()) };
+}
+function fill(d) {
+  cur = d;
+  $('#subTitle').textContent = `${d.name} · ${d.org} · 상담 ${kst(d.startAt)} · ${d.location}`;
+  $('#stPill').innerHTML = `<span class="pill ${d.status}">${ST[d.status]}</span>`;
+  $('#vAgency').value = d.agency; $('#vProjectNo').value = d.projectNo; $('#vOrg').value = d.org; $('#vPerson').value = `${d.name} / ${d.email}`;
+  $('#vProjectName').value = d.projectName; $('#vDate').value = d.consultDate; $('#vCons').value = d.consultantName;
+  drawQa(d.items.length ? d.items : [{ q: '', a: '' }]);
+  $('#imgRow').classList.toggle('hide', !d.imagePath);
+  const fin = d.status === 'FINAL';
+  $('#shareBox').classList.toggle('hide', !fin);
+  if (fin) $('#shareUrl').value = new URL('result.html?t=' + d.token, location.href).href;
+}
+async function openReport(id) {
+  const r = await rpc('consult_report_get', { p_booking: id });
+  if (!r.success) return alert(r.message);
+  fill(r.data); $('#listView').classList.add('hide'); $('#editView').classList.remove('hide'); $('#msg').classList.add('hide');
+  history.replaceState(null, '', 'report.html?b=' + id); window.scrollTo(0, 0);
+}
+function bad(t, el) { note(false, t); if (el) el.focus(); return false; }
+function check(final) {
+  const c = current();
+  if (final) {
+    if (!c.projectName) return bad('과제명을 입력해 주세요.', $('#vProjectName'));
+    if (!c.consultDate) return bad('컨설팅 날짜를 입력해 주세요.', $('#vDate'));
+    if (!c.consultantName) return bad('컨설턴트 이름을 입력해 주세요.', $('#vCons'));
+    if (!c.items.some(x => x.a.trim())) return bad('컨설팅 내용(답변)을 한 개 이상 입력해 주세요.');
+    const miss = c.items.findIndex(x => x.q.trim() && !x.a.trim());
+    if (miss >= 0 && !confirm(`${miss + 1}번 질문에 답변이 비어 있습니다. 그대로 확정할까요?`)) return false;
+  }
+  return c;
+}
+async function save(final) {
+  const c = check(final); if (!c) return;
+  const r = await rpc('consult_report_save', { p_booking: cur.bookingId, p_project_name: c.projectName, p_consult_date: c.consultDate || null,
+    p_consultant_name: c.consultantName, p_items: c.items, p_final: final });
+  note(r.success, r.message); if (r.success) { fill(r.data); loadList(); }
+}
+$('#btnSave').onclick = () => save(false);
+$('#btnFinal').onclick = () => save(true);
+$('#btnUnfinal').onclick = () => { if (confirm('확정을 취소하면 신청자가 더 이상 받을 수 없습니다. 취소할까요?')) save(false); };
+$('#btnAdd').onclick = () => { const it = readItems(); if (it.length >= 20) return note(false, '질문은 20개까지입니다.'); it.push({ q: '', a: '' }); drawQa(it); $$('#qaBox textarea').slice(-2)[0].focus(); };
+$('#btnPdf').onclick = async () => { try { await downloadReportPdf(current()); } catch (e) { note(false, 'PDF 를 만들지 못했습니다. ' + (e.message || '')); } };
+$('#btnCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#shareUrl').value); note(true, '링크를 복사했습니다.'); } catch (e) { $('#shareUrl').select(); note(false, '복사하지 못했습니다. 직접 선택해 복사해 주세요.'); } };
+$('#btnMail').onclick = () => {
+  const sub = encodeURIComponent('[태성회계법인] 연구개발과제 현장컨설팅 결과서 안내');
+  const body = encodeURIComponent(`${cur.name}님, 안녕하세요.\n태성회계법인입니다.\n\n현장컨설팅 결과서를 아래 링크에서 PDF로 내려받으실 수 있습니다.\n${$('#shareUrl').value}\n\n감사합니다.`);
+  location.href = `mailto:${cur.email}?subject=${sub}&body=${body}`;
+};
+$('#btnImg').onclick = async () => {
+  const { data, error } = await sb.storage.from('consult-images').createSignedUrl(cur.imagePath, 300);
+  if (error) return note(false, '이미지를 열 수 없습니다.'); window.open(data.signedUrl, '_blank', 'noopener');
+};
+$('#btnBack').onclick = () => { $('#editView').classList.add('hide'); $('#listView').classList.remove('hide'); history.replaceState(null, '', 'report.html'); loadList(); };
+['fDate', 'fState'].forEach(i => $('#' + i).onchange = drawList); $('#fQ').oninput = drawList; $('#fReload').onclick = loadList;
+
+requireLogin(async () => {
+  await loadList();
+  const b = +new URLSearchParams(location.search).get('b'); if (b) openReport(b);
+});
+</script></body></html>

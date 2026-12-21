@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>현장컨설팅 결과서</title><link rel="stylesheet" href="css/app.css"></head>
+<body><header class="top"><h1>현장컨설팅 결과서</h1></header>
+<main><div class="card" id="box"><p class="mute">불러오는 중...</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="js/api.js"></script>
+<script src="js/vendor/pdf-lib.min.js"></script><script src="js/reportpdf.js"></script>
+<script>
+(async () => {
+  const t = new URLSearchParams(location.search).get('t') || '';
+  if (!/^[0-9a-f-]{36}$/i.test(t)) { $('#box').innerHTML = `<div class="msg err">올바르지 않은 링크입니다.</div><p class="mute">${contactLine()}</p>`; return; }
+  const r = await rpc('consult_report_public', { p_token: t });
+  if (!r.success) { $('#box').innerHTML = `<div class="msg err">${esc(r.message)}</div><p class="mute">${contactLine()}</p>`; return; }
+  const d = r.data;
+  $('#box').innerHTML = `<h2 style="margin-top:0">${esc(d.org)} · ${esc(d.name)} 님</h2>
+    <p class="mute">상담 ${esc(kst(d.startAt))} · ${esc(d.location)}<br>과제번호 ${esc(d.projectNo)} · ${esc(d.projectName)}</p>
+    <button id="dl">결과서 PDF 내려받기</button><div id="m" class="msg hide"></div>
+    <p class="mute" style="margin-bottom:0">문의: ${contactLine()}</p>`;
+  $('#dl').onclick = async () => { $('#dl').disabled = true; try { await downloadReportPdf(d); } catch (e) { show($('#m'), 'err', 'PDF 를 만들지 못했습니다. 다시 시도해 주세요.'); } $('#dl').disabled = false; };
+})();
+</script></body></html>
