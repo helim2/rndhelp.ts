@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1:1 맞춤 상담 신청</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+.slot{padding:10px 8px;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;text-align:center;cursor:pointer;font:inherit}
+.slot:hover:not(:disabled){border-color:var(--brand)}
+.slot.sel{border-color:var(--brand);background:#f0f5ff;font-weight:700}
+.slot.mine{border-color:var(--ok);background:#e6f6ec}
+.slot:disabled{opacity:.45;cursor:not-allowed;background:#f1f3f6}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.stepper{display:inline-flex;align-items:center;gap:10px}.stepper button{width:38px;padding:6px}
+.drop{border:2px dashed #b8c2d3;border-radius:10px;padding:16px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--brand);background:#f0f5ff}
+.drop img{max-width:100%;max-height:220px;border-radius:8px}
+dialog{border:0;border-radius:14px;max-width:560px;width:calc(100% - 24px);padding:20px}dialog::backdrop{background:#0008}
+</style>
+</head>
+<body>
+<header class="top"><h1>1:1 맞춤 상담 신청</h1>
+  <nav><a href="index.html">설명회 신청</a><a href="consult.html">1:1 맞춤 상담</a></nav></header>
+<main>
+  <section class="card">
+    <h2>안내</h2>
+    <ul id="guide" class="mute" style="margin:0;padding-left:18px">
+      <li>설명회 <strong>참석이 확정된 분</strong>만 신청할 수 있으며, 1인 1건입니다.</li>
+      <li>컨설턴트는 자동 배정되고, 선착순으로 마감됩니다.</li>
+      <li>상담 시작 <strong>5분 전까지</strong> 맞춤 상담 데스크에 도착해 주세요.</li>
+      <li>설명회 신청을 취소하면 상담도 함께 취소됩니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="idCard">
+    <h2>본인 확인</h2>
+    <p class="mute" style="margin-top:0">설명회 신청 시 입력한 성명과 휴대폰번호를 입력해 주세요.</p>
+    <div class="grid two">
+      <div><label for="idName" class="req">성명</label><input id="idName" maxlength="50" autocomplete="name"></div>
+      <div><label for="idPhone" class="req">휴대폰번호</label><input id="idPhone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
+    </div>
+    <div style="margin-top:12px"><button id="btnId">확인</button></div>
+    <div id="idMsg" class="msg hide"></div>
+  </section>
+
+  <section id="main" class="hide">
+    <div class="card" id="infoCard"></div>
+    <div class="card" id="myCard"></div>
+    <div class="card" id="pickCard"></div>
+    <div class="card hide" id="repCard"></div>
+  </section>
+  <div id="toast" class="msg hide"></div>
+
+  <dialog id="qDlg">
+    <h2 style="margin-top:0">상담 질문 작성</h2>
+    <label for="qText">궁금한 내용을 적어 주세요 (최대 2000자)</label>
+    <textarea id="qText" rows="6" maxlength="2000"></textarea>
+    <div style="margin-top:12px"><label>이미지 1장 (선택 · png/jpg/webp/gif, 5MB 이하)</label>
+      <div class="drop" id="drop">여기에 끌어다 놓거나, 클릭해서 선택하거나, 붙여넣기(Ctrl+V) 하세요.<div id="preview"></div></div>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hide">
+      <button class="ghost small hide" id="rmImg" style="margin-top:6px">이미지 삭제</button></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="ghost" id="qLater">나중에 작성</button><button id="qSave">제출하기</button></div>
+    <div id="qMsg" class="msg hide"></div>
+  </dialog>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script>
+let who = null, st = null, pickSlot = null, companions = 0, ampm = 'AM', changing = false;
+let imgFile = null, removeImg = false;
+bindPhone($('#idPhone'));
+const hhmm = iso => kst(iso).slice(-5);
+const isAM = iso => +hhmm(iso).slice(0, 2) < 12;
+const minutes = s => Math.round((new Date(s.endAt) - new Date(s.startAt)) / 60000);
+function toast(ok, t) { show($('#toast'), ok ? 'ok' : 'err', t); setTimeout(() => $('#toast').classList.add('hide'), 5000); }
+
+async function load(first) {
+  const r = await rpc('consult_status', { p_name: who.name, p_phone: who.phone });
+  if (!r.success) { show($('#idMsg'), 'err', r.message); $('#main').classList.add('hide'); return; }
+  st = r.data; $('#idMsg').classList.add('hide'); $('#main').classList.remove('hide');
+  if (first) $('#idCard').classList.add('hide');
+  draw(); loadReports();
+}
+async function loadReports() {      // 확정된 상담 결과서(PDF) 안내
+  const r = await rpc('consult_report_mine', { p_name: who.name, p_phone: who.phone }), c = $('#repCard');
+  if (!r.success || !r.data.length) { c.classList.add('hide'); return; }
+  c.innerHTML = '<h2>상담 결과서</h2>' + r.data.map(x => `<div class="row" style="align-items:center;margin-bottom:6px"><div>${esc(kst(x.startAt).slice(0, 10))} · ${esc(x.location)} 현장컨설팅 결과서</div>
+    <a class="btnlink" style="flex:0 0 auto;padding:8px 14px;font-size:15px" href="result.html?t=${esc(x.token)}">PDF 받기</a></div>`).join('');
+  c.classList.remove('hide');
+}
+function draw() {
+  const open = st.open, b = st.booking, len = st.slots[0] ? minutes(st.slots[0]) : 30;
+  $('#infoCard').innerHTML = `<strong>${esc(st.name)}</strong> 님 <span class="mute">· ${esc(st.sessionName)} · ${esc(kst(st.eventAt))} · ${esc(st.location)}</span>
+    <div class="mute" style="margin-top:6px">상담은 회당 ${len}분입니다. 신청·변경·취소 마감: <strong>${esc(kst(st.closeAt).slice(0, 10))} 23:59</strong>까지
+    <a href="#" id="switch" style="margin-left:8px">다른 사람으로 확인</a></div>`;
+  $('#switch').onclick = e => { e.preventDefault(); $('#main').classList.add('hide'); $('#idCard').classList.remove('hide'); };
+  if (!open) $('#infoCard').insertAdjacentHTML('beforeend', `<div class="msg err">상담 신청 기간이 끝났습니다. 변경·취소는 문의처로 연락해 주세요.<br>${contactLine()}</div>`);
+
+  if (b) {
+    $('#myCard').innerHTML = `<h2>신청한 상담</h2>
+      <div style="font-size:18px"><strong>${esc(kst(b.startAt))} ~ ${hhmm(b.endAt)}</strong> <span class="badge open">신청완료</span></div>
+      <div class="mute" style="margin:6px 0">${esc(b.location)} 맞춤 상담 데스크 · 담당 ${esc(b.consultant)} · 동행 ${b.companions}명</div>
+      <div style="margin:10px 0;white-space:pre-wrap;background:#f6f8fb;border-radius:8px;padding:10px">${b.question ? esc(b.question) : '<span class="mute">아직 작성한 질문이 없습니다.</span>'}${b.hasImage ? '<div class="mute">🖼 이미지 1장 첨부됨</div>' : ''}</div>
+      <div class="row" style="justify-content:flex-start"><button id="btnQ" class="ghost">${b.question ? '질문 수정' : '질문 작성'}</button>
+        ${open ? '<button id="btnChange" class="ghost">시간 변경</button><button id="btnCancel" class="danger">상담 신청 취소</button>' : ''}</div>`;
+    $('#btnQ').onclick = openQ;
+    if (open) { $('#btnChange').onclick = () => { changing = true; pickSlot = null; companions = b.companions; drawPick(); $('#pickCard').scrollIntoView({ behavior: 'smooth' }); };
+      $('#btnCancel').onclick = async () => { if (!confirm('상담 신청을 취소할까요?')) return;
+        const c = await rpc('consult_cancel', { p_name: who.name, p_phone: who.phone }); toast(c.success, c.message); changing = false; load(); }; }
+  } else { $('#myCard').innerHTML = ''; }
+  drawPick();
+}
+function drawPick() {
+  const b = st.booking;
+  if (!st.open || (b && !changing)) { $('#pickCard').innerHTML = ''; return; }
+  const list = st.slots;      // 오전·오후 구분 없이 전체 시간을 한 번에
+  if (!st.slots.length) { $('#pickCard').innerHTML = `<h2>상담 시간 선택</h2><p class="mute">현재 열려 있는 상담 시간이 없습니다. 문의: ${contactLine()}</p>`; return; }
+  $('#pickCard').innerHTML = `<h2>${b ? '변경할 시간 선택' : '상담 시간 선택'}</h2>
+    <p class="mute" style="margin:0 0 10px">${b ? '바꿀 <strong>남은 시간</strong>을 눌러 주세요.' : '원하는 시간을 눌러 주세요. 점심시간은 제외됩니다.'}</p>
+    <div class="slots">${list.map(s => `<button class="slot ${pickSlot === s.slotId ? 'sel' : ''} ${s.mine ? 'mine' : ''}" data-id="${s.slotId}" ${s.remaining < 1 && !s.mine ? 'disabled' : ''}>
+      ${hhmm(s.startAt)}<br><span class="${s.remaining < 1 && !s.mine ? 'mute' : ''}" style="font-size:13px;${s.remaining >= 1 || s.mine ? 'color:var(--brand);font-weight:600' : ''}">${s.mine ? '현재 신청' : s.remaining < 1 ? '마감' : '잔여 ' + s.remaining}</span></button>`).join('') || '<span class="mute">이 시간대에는 상담이 없습니다.</span>'}</div>
+    <div style="margin-top:14px">동행 인원 <span class="stepper"><button class="ghost" id="cm">−</button><strong id="cn">${companions}</strong><button class="ghost" id="cp">+</button></span>
+      <span class="mute">(본인 제외, 최대 ${st.maxCompanions}명)</span></div>
+    <div style="margin-top:14px" class="row" ><button id="btnGo" ${pickSlot || (b && companions !== b.companions) ? '' : 'disabled'} style="flex:0 0 auto">${b ? '변경하기' : '신청하기'}</button>
+      ${b ? '<button class="ghost" id="btnNo" style="flex:0 0 auto">변경하지 않음</button>' : ''}</div>`;
+  $$('.slot').forEach(x => x.onclick = () => { pickSlot = +x.dataset.id; drawPick(); });
+  $('#cm').onclick = () => { companions = Math.max(0, companions - 1); drawPick(); };
+  $('#cp').onclick = () => { companions = Math.min(st.maxCompanions, companions + 1); drawPick(); };
+  if ($('#btnNo')) $('#btnNo').onclick = () => { changing = false; drawPick(); };
+  $('#btnGo').onclick = async () => {
+    $('#btnGo').disabled = true;
+    const slot = pickSlot || (b && b.slotId);
+    const r = b ? await rpc('consult_change', { p_name: who.name, p_phone: who.phone, p_slot: slot, p_companions: companions })
+                : await rpc('consult_book', { p_name: who.name, p_phone: who.phone, p_slot: slot, p_companions: companions });
+    toast(r.success, r.message); changing = false; pickSlot = null; await load();
+    if (r.success && !b) openQ();   // 신청 직후 질문 작성 안내
+  };
+}
+
+// 질문·이미지
+function setImg(f) {
+  if (!f) return;
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) return show($('#qMsg'), 'err', 'png, jpg, webp, gif 이미지만 올릴 수 있습니다.');
+  if (f.size > 5 * 1024 * 1024) return show($('#qMsg'), 'err', '이미지는 5MB 이하만 가능합니다.');
+  $('#qMsg').classList.add('hide'); imgFile = f; removeImg = false;
+  $('#preview').innerHTML = `<img alt="" src="${URL.createObjectURL(f)}">`; $('#rmImg').classList.remove('hide');
+}
+function openQ() {
+  imgFile = null; removeImg = false; $('#qText').value = st.booking.question || ''; $('#qMsg').classList.add('hide');
+  $('#preview').innerHTML = st.booking.hasImage ? '<span class="mute">🖼 이미지 1장이 이미 첨부되어 있습니다. 새로 올리면 교체됩니다.</span>' : '';
+  $('#rmImg').classList.toggle('hide', !st.booking.hasImage); $('#qDlg').showModal();
+}
+$('#drop').onclick = () => $('#file').click();
+$('#file').onchange = e => setImg(e.target.files[0]);
+['dragover', 'dragenter'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
+$('#drop').addEventListener('drop', e => setImg(e.dataTransfer.files[0]));
+document.addEventListener('paste', e => { if (!$('#qDlg').open) return; const f = [...(e.clipboardData?.files || [])][0]; if (f) setImg(f); });
+$('#rmImg').onclick = () => { imgFile = null; removeImg = true; $('#preview').innerHTML = '<span class="mute">이미지를 삭제합니다.</span>'; $('#rmImg').classList.add('hide'); };
+$('#qLater').onclick = () => $('#qDlg').close();
+$('#qSave').onclick = async () => {
+  const btn = $('#qSave'); btn.disabled = true; let path = null;
+  try {
+    if (imgFile) {
+      const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }[imgFile.type];
+      path = crypto.randomUUID() + '.' + ext;
+      const up = await sb.storage.from('consult-images').upload(path, imgFile, { contentType: imgFile.type, upsert: false });
+      if (up.error) throw new Error('이미지를 올리지 못했습니다. 크기와 형식을 확인해 주세요.');
+    }
+    const r = await rpc('consult_set_question', { p_name: who.name, p_phone: who.phone, p_question: $('#qText').value, p_image_path: path, p_remove_image: removeImg });
+    if (!r.success) throw new Error(r.message);
+    $('#qDlg').close(); toast(true, '질문이 저장되었습니다.'); load();
+  } catch (e) { show($('#qMsg'), 'err', e.message); } finally { btn.disabled = false; }
+};
+
+$('#btnId').onclick = () => { if (!$('#idName').value.trim() || $('#idPhone').value.replace(/\D/g,'').length !== 11) return show($('#idMsg'), 'err', !$('#idName').value.trim() ? '성명을 입력해 주세요. (필수)' : '휴대폰번호 11자리를 입력해 주세요. (필수)'); who = { name: $('#idName').value.trim(), phone: $('#idPhone').value }; load(true); };
+$('#idPhone').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnId').click(); });
+// 신청 완료 화면에서 넘어온 경우: 방금 입력한 성명·번호로 바로 확인
+try { const w = JSON.parse(sessionStorage.getItem('consultWho') || 'null'); sessionStorage.removeItem('consultWho');
+  if (w && w.name && w.phone) { $('#idName').value = w.name; $('#idPhone').value = w.phone; $('#btnId').click(); } } catch (e) {}
+</script>
+</body></html>
