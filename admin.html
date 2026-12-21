@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>설명회 관리자</title><link rel="stylesheet" href="css/app.css"></head>
+<body><header class="top"><h1>설명회 관리자</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="staff.html">현장 화면</a> <a href="report.html">상담 결과서</a></nav></header>
+<main><div id="gateSlot"></div>
+<div id="app" class="hide">
+  <div class="tabs" id="tabs"><button data-t="sum" class="on">현황</button><button data-t="reg">신청자</button><button data-t="wl">대기자</button><button data-t="ses">회차 설정</button><button data-t="con">1:1 상담</button><button data-t="log">관리 이력</button></div>
+  <div id="msg" class="msg hide"></div>
+  <section id="t-sum" class="card"></section>
+  <section id="t-reg" class="card hide"></section>
+  <section id="t-wl" class="card hide"></section>
+  <section id="t-ses" class="card hide"></section>
+  <section id="t-con" class="card hide"></section>
+  <section id="t-log" class="card hide"></section>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="js/api.js"></script><script src="js/auth.js"></script>
+<script>
+$('#gateSlot').innerHTML = GATE_HTML;
+let D = null, curSess = '';
+const note = (ok, t) => show($('#msg'), ok ? 'ok' : 'err', t);
+
+async function refresh() {
+  try { D = await rpcRaw('admin_list', { p_session: null }); } catch (e) { note(false, '관리자 권한이 필요합니다.'); return; }
+  const sum = await rpcRaw('admin_summary');
+  drawSum(sum); drawReg(); drawWl(); drawSes(); await drawCon();
+}
+function drawSum(sum) {
+  $('#t-sum').innerHTML = `<h2>회차별 현황</h2><div class="scroll"><table><thead><tr><th>회차</th><th>일시</th><th>정원</th><th>신청</th><th>잔여<br><span class="mute">(안내 중 제외)</span></th><th>대기</th><th>안내 중</th><th>사전 참석</th><th>대리 참석</th><th>현장 참석</th><th>총 참석</th><th>참석률</th></tr></thead><tbody>` +
+    sum.map(s => { const tot = s.preAttended + s.proxyAttended + s.walkinAttended, reg = s.confirmed + 0;
+      return `<tr><td>${esc(s.sessionName)}</td><td>${esc(kst(s.eventAt))}</td><td>${s.capacity}</td><td>${s.confirmed}</td><td>${Math.max(0, s.capacity - s.confirmed - s.held)}</td><td>${s.queue}</td><td>${s.held}</td>
+      <td>${s.preAttended}</td><td>${s.proxyAttended}</td><td>${s.walkinAttended}</td><td><strong>${tot}</strong></td><td>${reg ? Math.round((s.preAttended + s.proxyAttended) / reg * 100) + '%' : ''}</td></tr>`; }).join('') +
+    `</tbody></table></div><p class="mute">참석률 = (사전 참석 + 대리 참석) ÷ 사전 신청 인원. 현장접수는 분모에 포함하지 않습니다.</p>
+    <button id="btnOffers" class="ghost">대기자 제안 지금 실행</button>`;
+  $('#btnOffers').onclick = async () => { const r = await rpcRaw('admin_run_offers'); note(true, `제안 ${r.offered}건 · 만료 ${r.expired}건 · 회수 ${r.withdrawn}건`); refresh(); };
+}
+function sessOptions(sel) { return D.sessions.map(s => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.id)} ${esc(s.name)}</option>`).join(''); }
+function drawReg() {
+  const rows = D.registrations.filter(r => !curSess || r.session_id === curSess);
+  $('#t-reg').innerHTML = `<div class="row"><div><label>회차 필터</label><select id="fSess"><option value="">전체</option>${sessOptions(curSess)}</select></div><div><label>검색</label><input id="fQ" placeholder="성명·휴대폰·기관"></div></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>접수번호</th><th>회차</th><th>성명</th><th>휴대폰</th><th>기관</th><th>상태</th><th>비고</th><th></th></tr></thead><tbody id="regRows"></tbody></table></div>`;
+  $('#fSess').onchange = e => { curSess = e.target.value; drawReg(); };
+  const paint = () => { const q = $('#fQ').value.trim().replace(/-/g, '');
+    $('#regRows').innerHTML = rows.filter(r => !q || (r.name + r.phone + r.org_name + r.id).includes(q)).map(r => `<tr>
+      <td class="mute">${esc(r.id)}</td><td>${esc(r.session_id)}</td><td>${esc(r.name)}</td><td>${esc(fmtPhone(r.phone))}</td><td>${esc(r.org_name)}${r.other_project ? ' <span class="badge closed" title="태성회계법인 배정 과제가 아님">타 법인 과제</span>' : ''}</td>
+      <td><span class="badge ${r.status === 'CONFIRMED' ? 'open' : 'closed'}">${r.status === 'CONFIRMED' ? '신청완료' : '취소'}</span></td><td>${esc(r.memo)}</td>
+      <td style="white-space:nowrap">${r.status === 'CONFIRMED' ? `<button class="small ghost" data-a="move" data-id="${esc(r.id)}">회차 변경</button> <button class="small ghost" data-a="memo" data-id="${esc(r.id)}">비고</button> <button class="small danger" data-a="cancel" data-id="${esc(r.id)}">취소</button>` : ''}</td></tr>`).join('');
+    $$('#regRows button').forEach(b => b.onclick = () => regAction(b.dataset.a, b.dataset.id)); };
+  $('#fQ').oninput = paint; paint();
+}
+async function regAction(a, id) {
+  let r;
+  if (a === 'cancel') { if (!confirm(id + ' 신청을 취소할까요?')) return; r = await rpc('admin_cancel_registration', { p_id: id, p_reason: prompt('사유 (선택)') || '' }); }
+  else if (a === 'memo') { const cur = D.registrations.find(x => x.id === id).memo; const v = prompt('비고 (예: 대리: 홍길동)', cur); if (v === null) return; r = await rpc('admin_update_registration', { p_id: id, p_patch: { memo: v } }); }
+  else { const to = prompt('변경할 회차ID (' + D.sessions.map(s => s.id).join(', ') + ')'); if (!to) return;
+    r = await rpc('admin_change_session', { p_id: id, p_new: to.trim(), p_reason: prompt('사유 (선택)') || '', p_force: false });
+    if (!r.success && r.code === 'CLOSED' && confirm(r.message + '\n\n접수가 끝났거나 대기자가 있어도 강제로 옮길까요? (잔여석이 있어야 합니다)'))
+      r = await rpc('admin_change_session', { p_id: id, p_new: to.trim(), p_reason: '강제 변경', p_force: true }); }
+  note(r.success, r.message); if (r.success) refresh();
+}
+function drawWl() {
+  const off = Object.fromEntries(D.offers.map(o => [o.waitlist_id, o]));
+  $('#t-wl').innerHTML = `<h2>대기자</h2><div class="scroll"><table><thead><tr><th>대기번호</th><th>순번</th><th>성명</th><th>휴대폰</th><th>상태</th><th>안내</th><th></th></tr></thead><tbody>` +
+    D.waitlist.map(w => { const o = off[w.id];
+      return `<tr><td class="mute">${esc(w.id)}</td><td>${w.seq}</td><td>${esc(w.name)}${w.other_project ? ' <span class="badge closed">타 법인 과제</span>' : ''}</td><td>${esc(fmtPhone(w.phone))}</td><td>${esc(w.status)}</td>
+      <td>${o ? esc(o.status) + (o.status === 'OFFERED' ? '<br><span class="mute">~' + esc(kst(o.expires_at)) + '</span>' : '') : ''}</td>
+      <td style="white-space:nowrap">${w.status === 'WAITING' ? `<button class="small" data-a="ok" data-id="${esc(w.id)}">승인</button> <button class="small danger" data-a="no" data-id="${esc(w.id)}">취소</button>` : ''}${o && o.status === 'OFFERED' ? ` <button class="small ghost" data-a="link" data-id="${esc(w.id)}">안내 링크 복사</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
+  $$('#t-wl button').forEach(b => b.onclick = async () => {
+    if (b.dataset.a === 'link') {
+      const r = await rpc('admin_offer_link', { p_wait: b.dataset.id });
+      if (!r.success) return note(false, r.message);
+      const url = location.href.replace(/admin\.html.*$/, '') + 'offer.html?token=' + r.data.token;
+      try { await navigator.clipboard.writeText(url); note(true, '안내 링크를 복사했습니다. 대기자에게 문자·카톡 등으로 전달하세요. (만료: ' + kst(r.data.expiresAt) + ')'); }
+      catch (e) { prompt('아래 링크를 복사하세요', url); }
+      return;
+    }
+    if (!confirm(b.dataset.id + (b.dataset.a === 'ok' ? ' 승인할까요? (첫 번째 대기자만 가능)' : ' 대기를 취소할까요?'))) return;
+    const r = await rpc(b.dataset.a === 'ok' ? 'admin_approve_waitlist' : 'admin_cancel_waitlist', { p_id: b.dataset.id }); note(r.success, r.message); if (r.success) refresh(); });
+}
+const toLocal = iso => { if (!iso) return ''; const z = new Date(new Date(iso).getTime() + 9 * 3600000).toISOString(); return z.slice(0, 16); };
+const fromLocal = v => v ? new Date(v + ':00+09:00').toISOString() : null;
+function drawSes() {
+  $('#t-ses').innerHTML = `<h2>회차 설정 <span class="mute">(시각은 한국 시간)</span></h2>` + D.sessions.map(s => `<div class="card" data-s="${esc(s.id)}"><strong>${esc(s.id)}</strong>
+    <div class="grid two" style="margin-top:8px">
+      <div><label>회차명</label><input data-k="name" value="${esc(s.name)}"></div><div><label>장소</label><input data-k="location" value="${esc(s.location)}"></div>
+      <div><label>행사 일시</label><input data-k="event_at" type="datetime-local" value="${toLocal(s.event_at)}"></div>
+      <div><label>정원</label><input data-k="capacity" type="number" min="1" value="${s.capacity}"></div>
+      <div><label>접수 시작</label><input data-k="accept_from" type="datetime-local" value="${toLocal(s.accept_from)}"></div>
+      <div><label>접수 마감</label><input data-k="accept_until" type="datetime-local" value="${toLocal(s.accept_until)}"></div>
+      <div><label>대기 신청 마감 (비우면 접수 마감과 동일)</label><input data-k="waitlist_close_at" type="datetime-local" value="${toLocal(s.waitlist_close_at)}"></div>
+      <div><label>대기 정원 (0 = 대기 없음)</label><input data-k="waitlist_limit" type="number" min="0" value="${s.waitlist_limit}"></div>
+      <div><label>운영 상태</label><select data-k="status"><option ${s.status === 'OPEN' ? 'selected' : ''}>OPEN</option><option ${s.status === 'CLOSED' ? 'selected' : ''}>CLOSED</option></select></div>
+    </div><div style="margin-top:10px"><button class="small" data-save="${esc(s.id)}">저장</button></div></div>`).join('');
+  $$('#t-ses button[data-save]').forEach(b => b.onclick = async () => {
+    const box = b.closest('[data-s]'), p = {};
+    $$('[data-k]', box).forEach(i => { const k = i.dataset.k; let v = i.value;
+      if (['event_at','accept_from','accept_until','waitlist_close_at'].includes(k)) v = fromLocal(v);
+      else if (['capacity','waitlist_limit'].includes(k)) v = Number(v);
+      p[k] = v; });
+    const r = await rpc('admin_update_session', { p_id: box.dataset.s, p_patch: p }); note(r.success, r.message); if (r.success) refresh(); });
+}
+
+async function drawCon() {
+  let C; try { C = await rpcRaw('admin_consult_list'); } catch (e) { $('#t-con').textContent = '상담 정보를 불러오지 못했습니다. (' + (e.code || '') + ' ' + (e.message || '') + ')'; return; }
+  const locs = [...new Set(D.sessions.map(s => s.location))];
+  const books = C.bookings.filter(b => b.status === 'BOOKED');
+  $('#t-con').innerHTML = `<h2>1:1 상담 시간대 만들기</h2>
+    <div class="grid two">
+      <div><label>장소 (설명회 회차의 장소와 같아야 함)</label><select id="cgLoc">${locs.map(l => `<option>${esc(l)}</option>`).join('')}</select></div>
+      <div><label>날짜 (행사일)</label><input id="cgDate" type="date"></div>
+      <div><label>시작</label><input id="cgFrom" type="time" value="10:00"></div><div><label>끝</label><input id="cgTo" type="time" value="17:00"></div>
+      <div><label>간격(분)</label><input id="cgMin" type="number" value="30" min="10" step="5"></div>
+      <div><label>제외 시간 (점심)</label><div class="row"><input id="cgSkipF" type="time" value="12:00"><input id="cgSkipT" type="time" value="13:00"></div></div>
+      <div style="grid-column:1/-1"><label>컨설턴트 이름 (쉼표로 구분 · 인원수 = 동시에 받을 수 있는 상담 수)</label><input id="cgCons" placeholder="김컨설턴트, 이컨설턴트, 박컨설턴트"></div>
+    </div>
+    <div style="margin-top:10px"><button id="cgGo">시간대 만들기</button></div>
+    <h2 style="margin-top:24px">상담 시간대 (${C.slots.length})</h2>
+    <div class="scroll" style="max-height:40vh"><table><thead><tr><th>장소</th><th>시간</th><th>컨설턴트</th><th>신청</th><th>사용</th><th></th></tr></thead><tbody>` +
+    C.slots.map(s => `<tr data-id="${s.id}"><td>${esc(s.location)}</td><td>${esc(kst(s.start_at))} ~ ${esc(kst(s.end_at).slice(-5))}</td>
+      <td><input data-f="cons" value="${esc(s.consultants.join(', '))}"></td><td>${s.booked}/${s.consultants.length}</td>
+      <td><input data-f="act" type="checkbox" style="width:auto" ${s.active ? 'checked' : ''}></td><td><button class="small" data-save="${s.id}">저장</button></td></tr>`).join('') +
+    `</tbody></table></div>
+    <h2 style="margin-top:24px">상담 신청 (${books.length}건)</h2>
+    <div class="scroll"><table><thead><tr><th>시간</th><th>장소</th><th>성명</th><th>휴대폰</th><th>기관</th><th>담당</th><th>동행</th><th>질문</th><th></th></tr></thead><tbody>` +
+    books.map(b => `<tr><td>${esc(kst(b.startAt))}</td><td>${esc(b.location)}</td><td>${esc(b.name)}</td><td>${esc(fmtPhone(b.phone))}</td><td>${esc(b.org)}</td><td>${esc(b.consultant)}</td><td>${b.companions}</td>
+      <td style="max-width:320px;white-space:pre-wrap">${esc(b.question)}${b.imagePath ? `<br><button class="small ghost" data-img="${esc(b.imagePath)}">이미지 보기</button>` : ''}</td>
+      <td style="white-space:nowrap"><a href="report.html?b=${b.id}" target="_blank" class="btnlink">결과서</a><button class="small danger" data-cx="${b.id}">취소</button></td></tr>`).join('') + '</tbody></table></div>';
+  $('#cgGo').onclick = async () => {
+    const r = await rpc('admin_consult_generate', { p_location: $('#cgLoc').value, p_date: $('#cgDate').value, p_from: $('#cgFrom').value, p_to: $('#cgTo').value,
+      p_minutes: +$('#cgMin').value, p_skip_from: $('#cgSkipF').value || null, p_skip_to: $('#cgSkipT').value || null,
+      p_consultants: $('#cgCons').value.split(',').map(x => x.trim()).filter(Boolean) });
+    note(r.success, r.message); if (r.success) drawCon(); };
+  $$('#t-con [data-save]').forEach(b => b.onclick = async () => { const tr = b.closest('tr');
+    const r = await rpc('admin_consult_slot_update', { p_id: +b.dataset.save, p_consultants: $('[data-f=cons]', tr).value.split(',').map(x => x.trim()).filter(Boolean), p_active: $('[data-f=act]', tr).checked });
+    note(r.success, r.message); if (r.success) drawCon(); });
+  $$('#t-con [data-cx]').forEach(b => b.onclick = async () => { if (!confirm('이 상담 신청을 취소할까요?')) return;
+    const r = await rpc('admin_consult_cancel', { p_booking: +b.dataset.cx, p_reason: prompt('사유 (선택)') || '' }); note(r.success, r.message); if (r.success) drawCon(); });
+  $$('#t-con [data-img]').forEach(b => b.onclick = async () => {
+    const { data, error } = await sb.storage.from('consult-images').createSignedUrl(b.dataset.img, 300);
+    if (error) return note(false, '이미지를 열 수 없습니다.'); window.open(data.signedUrl, '_blank', 'noopener'); });
+}
+
+async function drawLog() {
+  const rows = await rpcRaw('admin_audit', { p_limit: 300 });
+  $('#t-log').innerHTML = `<h2>관리 이력</h2><div class="scroll"><table><thead><tr><th>시각</th><th>대상</th><th>작업</th><th>이전</th><th>이후</th><th>처리자</th><th>비고</th></tr></thead><tbody>` +
+    rows.map(a => `<tr><td>${esc(kst(a.at))}</td><td class="mute">${esc(a.target_id)}</td><td>${esc(a.action)}</td><td>${esc(a.before)}</td><td>${esc(a.after)}</td><td>${esc(a.actor)}</td><td>${esc(a.note)}</td></tr>`).join('') + '</tbody></table></div>';
+}
+$('#tabs').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
+  ['sum','reg','wl','ses','con','log'].forEach(k => $('#t-' + k).classList.toggle('hide', k !== t));
+  if (t === 'log') drawLog(); });
+requireLogin(refresh);
+</script></body></html>
