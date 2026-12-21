@@ -31,9 +31,14 @@
       <div><label for="phone" class="req">휴대폰번호</label><input id="phone" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel"></div>
       <div style="grid-column:1/-1"><label for="email" class="req">이메일</label><input id="email" type="email" maxlength="254" autocomplete="email"></div>
     </div>
-    <label style="margin-top:14px;display:flex;gap:8px;align-items:flex-start;color:var(--ink)">
+    <label style="margin-top:14px;display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px">
       <input id="consent" type="checkbox" style="width:auto;margin-top:5px">
-      <span><b style="color:#d92d20">*</b> 개인정보 수집·이용에 동의합니다. <b style="color:#d92d20">(필수)</b> (성명·소속·연락처·이메일을 설명회 운영 및 안내 목적으로 수집하며, 행사 종료 후 3개월간 보관한 뒤 파기합니다.)</span>
+      <span><b style="color:#d92d20">*</b> <b>개인정보 수집·이용에 동의합니다.</b> <span style="color:#d92d20;font-weight:600">(필수)</span>
+        <span class="mute" style="display:block;font-size:13px;margin-top:4px;line-height:1.6">
+          · 수집 항목: 성명, 휴대폰번호, 이메일, 연구개발기관명, 과제번호<br>
+          · 이용 목적: 설명회 참석 신청 접수, 참석 확인 및 안내<br>
+          · 보유 기간: 행사 종료 후 3개월 (이후 파기)<br>
+          · 동의하지 않으시면 신청이 제한됩니다.</span></span>
     </label>
     <div style="margin-top:14px"><button id="btnSubmit" disabled>회차를 선택해 주세요</button></div>
     <div id="result" class="msg hide"></div>
