@@ -31,17 +31,17 @@
 <script src="config.js"></script><script src="js/api.js"></script><script src="js/auth.js"></script>
 <script>
 $('#gateSlot').innerHTML = GATE_HTML;
-let ALL = [], isAdmin = false, tab = 'all';
+let ALL = [], isAdmin = false, canPick = false, tab = 'all';
 const hm = iso => kst(iso).slice(-5), dayOf = iso => kst(iso).slice(0, 10);
 const note = (ok, t) => { show($('#msg'), ok ? 'ok' : 'err', t); setTimeout(() => $('#msg').classList.add('hide'), 4000); };
 const STATE = b => b.status === 'CANCELED' ? ['C', '취소'] : b.result === 'DONE' ? ['D', '상담 완료'] : b.result === 'NOSHOW' ? ['N', '불참'] : ['W', '상담 예정'];
 
 async function load() {
-  const r = await rpc('consult_my_list', { p_consultant: isAdmin && $('#selCon').value ? $('#selCon').value : null });
+  const r = await rpc('consult_my_list', { p_consultant: canPick && $('#selCon').value ? $('#selCon').value : null });
   if (!r.success) { $('#list').innerHTML = `<div class="msg err">${esc(r.message)}</div>`; $('#tiles').innerHTML = ''; return; }
-  isAdmin = r.data.isAdmin; ALL = r.data.bookings;
-  $('#who2').textContent = isAdmin ? '· 관리자' : '· ' + r.data.consultant;
-  if (isAdmin) {
+  isAdmin = r.data.isAdmin; canPick = r.data.canPick; ALL = r.data.bookings;
+  $('#who2').textContent = isAdmin ? '· 관리자' : canPick ? '· 공용 계정' : '· ' + r.data.consultant;
+  if (canPick) {
     const keep = $('#selCon').value; $('#admWrap').classList.remove('hide');
     $('#selCon').innerHTML = '<option value="">전체 컨설턴트</option>' + r.data.consultants.map(c => `<option>${esc(c)}</option>`).join(''); $('#selCon').value = keep;
   }
@@ -56,14 +56,14 @@ function draw() {
   const k = $('#selDay').value, rows = ALL.filter(b => k && b.location + '|' + dayOf(b.startAt) === k);
   const live = rows.filter(b => b.status === 'BOOKED'), cnt = f => live.filter(f).length;
   const tile = (n, t) => `<div class="tile"><div class="n">${n}</div><div class="t">${t}</div></div>`;
-  $('#tiles').innerHTML = tile(live.length + '팀', isAdmin && !$('#selCon').value ? '전체 상담' : '내 상담') + tile(cnt(b => b.result === 'DONE') + '팀', '상담 완료') + tile(cnt(b => b.result === 'NOSHOW') + '팀', '불참')
+  $('#tiles').innerHTML = tile(live.length + '팀', canPick && !$('#selCon').value ? '전체 상담' : '내 상담') + tile(cnt(b => b.result === 'DONE') + '팀', '상담 완료') + tile(cnt(b => b.result === 'NOSHOW') + '팀', '불참')
     + tile(cnt(b => !b.result) + '팀', '상담 대기') + tile(live.reduce((a, b) => a + 1 + b.companions, 0) + '명', '방문 예상 인원') + tile(cnt(b => !b.question.trim()) + '팀', '질문 미제출')
     + tile(rows.filter(b => b.status === 'CANCELED').length + '건', '취소');
   const show_ = tab === 'all' ? live : tab === 'done' ? live.filter(b => b.result) : rows.filter(b => b.status === 'CANCELED');
   $('#list').innerHTML = show_.map(b => { const [c, label] = STATE(b);
     return `<div class="bk"><div class="hd"><span class="tm">${hm(b.startAt)}</span><strong>${esc(b.name)}</strong><span class="mute">${esc(b.org)}</span>
       ${b.otherProject ? '<span class="st C">타 법인 과제</span>' : ''}<span class="st ${c}">${label}</span>${b.companions ? `<span class="st C">동행 ${b.companions}명</span>` : ''}
-      ${isAdmin ? `<span class="mute">· 담당 ${esc(b.consultant)}</span>` : ''}</div>
+      ${canPick ? `<span class="mute">· 담당 ${esc(b.consultant)}</span>` : ''}</div>
       <div class="mute" style="margin-top:4px">${esc(fmtPhone(b.phone))} · 과제 ${esc(b.project)} · ${esc(b.registrationId)}</div>
       ${b.question.trim() ? `<div class="q"><div class="mute" style="font-size:12px">신청자 질문</div>${esc(b.question)}</div>` : '<div class="q no">질문을 제출하지 않았습니다.</div>'}
       ${b.imagePath ? `<div style="margin-top:6px"><button class="ghost small" data-img="${esc(b.imagePath)}">🖼 첨부 이미지 보기</button></div>` : ''}
