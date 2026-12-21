@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대기 신청 안내</title><link rel="stylesheet" href="css/app.css"></head>
+<body><header class="top"><h1>설명회 대기 신청 안내</h1></header>
+<main><div class="card" id="box">
+  <p id="ask">참석 의사를 선택해 주세요. 응답 기한이 지나면 대기 신청이 자동 취소되고 다음 대기자에게 기회가 넘어갑니다.</p>
+  <div class="row" id="btns" style="max-width:420px"><button id="yes">참석합니다</button><button id="no" class="ghost">참석하지 않습니다</button></div>
+  <div id="out" class="msg hide"></div>
+</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="js/api.js"></script>
+<script>
+// 메일 링크에서 열리면 버튼을 눌러야만 처리됩니다. (링크 미리보기 프로그램이 자동으로 응답하는 사고 방지)
+const token = new URLSearchParams(location.search).get('token');
+async function answer(a) {
+  $('#btns').classList.add('hide');
+  const r = await rpc('respond_offer', { p_token: token, p_answer: a });
+  show($('#out'), r.success ? 'ok' : 'err', r.message);
+}
+if (!/^[0-9a-f-]{36}$/i.test(token || '')) { $('#btns').classList.add('hide'); show($('#out'), 'err', '유효하지 않은 안내 링크입니다.'); }
+$('#yes').addEventListener('click', () => answer('YES'));
+$('#no').addEventListener('click', () => { if (confirm('참석하지 않으면 대기 신청이 취소됩니다. 계속할까요?')) answer('NO'); });
+</script></body></html>

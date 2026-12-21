@@ -1,0 +1,42 @@
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1c2430;--mute:#64707f;--line:#dfe4ec;--brand:#1f4fd8;--brand-d:#183fae;--ok:#0f7b45;--warn:#b45309;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+header.top{background:#12306e;color:#fff;padding:18px 20px}
+header.top h1{margin:0;font-size:20px}
+header.top nav{margin-top:6px;font-size:14px}
+header.top nav a{color:#cfe0ff;margin-right:14px;text-decoration:none}
+main{max-width:1040px;margin:0 auto;padding:18px 14px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 16px}
+.card h2{margin:0 0 12px;font-size:18px}
+.grid{display:grid;gap:12px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px 11px;border:1px solid #c5ccd8;border-radius:8px;font:inherit;background:#fff}
+input:focus,select:focus{outline:2px solid #9db6ff;border-color:var(--brand)}
+input[readonly]{background:#eef1f6}
+button{font:inherit;border:0;border-radius:8px;padding:10px 16px;background:var(--brand);color:#fff;cursor:pointer}
+button:hover{background:var(--brand-d)}
+button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+button.danger{background:var(--bad)}
+button.small{padding:5px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row>*{flex:1}.row>button{flex:0 0 auto}
+.sess{display:block;border:2px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer;color:var(--ink)}
+.sess.sel{border-color:var(--brand);background:#f0f5ff}
+.sess.off{opacity:.55;cursor:not-allowed;background:#f6f7f9}
+.sess input{width:auto;margin-right:8px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;margin-left:6px}
+.badge.open{background:#dff5e8;color:var(--ok)}.badge.full{background:#fde7e7;color:var(--bad)}.badge.wait{background:#fff0d6;color:var(--warn)}.badge.closed{background:#e8ebf0;color:var(--mute)}
+.notice{background:#fff4ce;border:2px solid #f59e0b;color:#7a4a00;border-radius:10px;padding:14px 16px;margin-bottom:16px;font-weight:600}
+.msg{padding:10px 12px;border-radius:8px;margin-top:10px}
+.msg.ok{background:#e6f6ec;color:var(--ok)}.msg.err{background:#fdecec;color:var(--bad)}.msg.info{background:#eaf0ff;color:#1b3a8f}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#f0f3f8;position:sticky;top:0}
+.scroll{overflow:auto;max-height:70vh}
+.mute{color:var(--mute);font-size:14px}
+.hide{display:none!important}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+@media (max-width:600px){main{padding:12px 8px}.card{padding:14px}}
