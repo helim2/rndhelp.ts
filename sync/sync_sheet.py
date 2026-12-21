@@ -127,10 +127,16 @@ def fetch_all(url, key):
     for t in TABLES:
         rows, start = [], 0
         while True:
-            req = urllib.request.Request(f'{url}/rest/v1/{t}?select=*&order={ORDER.get(t, "id")}', headers={
-                'apikey': key, 'Authorization': f'Bearer {key}', 'Range-Unit': 'items', 'Range': f'{start}-{start + 999}'})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                chunk = json.load(r)
+            headers = {'apikey': key, 'Range-Unit': 'items', 'Range': f'{start}-{start + 999}'}
+            if key.startswith('eyJ'):          # 예전 방식(JWT) 키만 Authorization 으로도 보냄. sb_secret_ 키는 apikey 만 사용
+                headers['Authorization'] = f'Bearer {key}'
+            req = urllib.request.Request(f'{url}/rest/v1/{t}?select=*&order={ORDER.get(t, "id")}', headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    chunk = json.load(r)
+            except urllib.error.HTTPError as e:
+                body = e.read().decode('utf-8', 'replace')[:300]
+                raise SystemExit(f'DB 읽기 실패 ({t}): HTTP {e.code} {body}')
             rows += chunk
             if len(chunk) < 1000:
                 break
