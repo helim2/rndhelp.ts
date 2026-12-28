@@ -29,3 +29,10 @@ do $$ begin
   perform t_assert((check_project('p-001')->>'success')::boolean,'anon 도 과제 조회 가능');
 end $$;
 reset role;
+-- 접수번호의 연월은 행사 월을 따름
+do $$ declare r jsonb; begin
+  insert into sessions(id,name,event_at,location,capacity,waitlist_limit,accept_from,accept_until) values
+   ('M100','월시험', '2027-03-20 01:00+00',  '월시',5,0, now()-interval '1 day', now()+interval '20 days');
+  r := submit_registration(jsonb_build_object('sessionId','M100','projectId','p-001','name','월','organizationName','(주)에이','agencyName','한국산업기술기획평가원(KEIT)','phone','010-7100-0001','email','m@t.kr','privacyConsent',true));
+  perform t_assert(r#>>'{data,registrationId}' = 'Tsrnd_202703_M100_001','접수번호 연월 = 행사 월(2027-03)');
+end $$;

@@ -47,3 +47,6 @@ label.req::after,.req-mark{content:' *';color:#d92d20;font-weight:700}
 .req-note b{color:#d92d20}
 input.bad,select.bad{border-color:#d92d20;outline:2px solid #fbc9c4}
 a.btnlink{display:inline-block;padding:5px 10px;font-size:13px;border:1px solid var(--brand);border-radius:8px;color:var(--brand);text-decoration:none;background:#fff;margin-right:4px}a.btnlink:hover{background:#f0f5ff}
+/* 통합 관리 화면(manage.html) 안에 들어갈 때는 각 화면의 상단 제목줄을 숨깁니다 */
+html.embed header.top{display:none}
+html.embed main{padding-top:10px}

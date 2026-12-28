@@ -1,3 +1,4 @@
+try { if (new URLSearchParams(location.search).get('embed')) document.documentElement.classList.add('embed'); } catch (e) {}
 // 직원/관리자 로그인: 관리자가 만들어 준 이메일+비밀번호로 로그인합니다. (메일 발송 불필요)
 async function requireLogin(onReady) {
   const gate = $('#gate'), app = $('#app');

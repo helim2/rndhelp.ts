@@ -43,7 +43,7 @@ begin
   if k = '' or length(k) > 100 or k like '=%' then return res(false, 'INVALID_INPUT', '과제번호를 확인해 주세요.'); end if;
   if not is_listed_project(k) then
     if allow_other() then
-      return res(true, 'OTHER_PROJECT', '우리 법인 배정 과제가 아니어서 「타 법인 과제」로 접수됩니다. 연구개발기관명을 직접 입력하고 전문기관을 선택해 주세요.',
+      return res(true, 'OTHER_PROJECT', '태성회계법인 배정 과제가 아니므로 ''타 법인 과제''로 접수됩니다.',
         jsonb_build_object('projectId', p_project, 'eligible', true, 'other', true, 'organizations', '[]'::jsonb, 'agencyName', ''));
     end if;
     return res(true, 'SUCCESS', '신청 가능한 과제번호가 아닙니다.', jsonb_build_object('projectId', p_project, 'eligible', false));

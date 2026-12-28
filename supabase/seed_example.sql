@@ -1,5 +1,5 @@
 -- 예시 데이터. 실제 값으로 고쳐서 Supabase SQL Editor 에서 실행하세요. (시각은 +09 = 한국 시간)
--- 접수번호 접두사는 settings.reg_prefix 에서 바꿉니다. 예) update settings set value='Tsrnd_202706' where key='reg_prefix';
+-- 접수번호 접두사는 settings.reg_prefix 에서 바꿉니다. 접수번호의 연월은 회차 행사일의 월로 자동 부여됩니다. (예: Tsrnd_202706_S005_001)
 
 insert into sessions(id, name, event_at, location, capacity, waitlist_limit, accept_from, accept_until, waitlist_close_at) values
   ('S001', '대전 1회차', '2027-06-01 10:00+09', '대전 ○○○', 100, 20, '2027-05-10 09:00+09', '2027-05-31 18:00+09', null),
