@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="top"><h1>정산 설명회 참석 신청</h1>
-  <nav><a href="#apply">신청</a><a href="#lookup">내 신청 조회·취소</a><a href="consult.html">1:1 맞춤 상담</a></nav></header>
+  <nav><a href="#apply" id="navApply">신청</a><a href="#lookup" id="navLookup">내 신청 조회·취소</a><a href="consult.html" id="navConsult">1:1 맞춤 상담</a></nav></header>
 <main>
   <div id="closedNotice" class="notice hide"></div>
 
@@ -56,7 +56,7 @@
     <div style="margin-top:12px"><button id="btnLookup">조회</button></div>
     <div id="lkMsg" class="msg hide"></div>
     <div id="lkList" style="margin-top:12px"></div>
-    <p class="mute">참석이 확정되었다면 <a href="consult.html">1:1 맞춤 상담</a>도 신청할 수 있습니다.</p>
+    <p class="mute">참석이 확정되었다면 <a href="consult.html" class="goConsult">1:1 맞춤 상담</a>도 신청할 수 있습니다.</p>
   </section>
   <dialog id="doneDlg" style="word-break:keep-all">
     <div style="text-align:center">
@@ -91,6 +91,7 @@
     </div>
   </dialog>
 </main>
+<div id="paneConsult" class="hide"><iframe id="consultFrame" title="1:1 맞춤 상담" style="width:100%;border:0;min-height:calc(100vh - 110px)"></iframe></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="js/api.js"></script>
@@ -214,10 +215,21 @@ async function showDone(o) {
     }
   } catch (e) {}
 }
+// 한 페이지 안에서 '설명회 신청·조회' ↔ '1:1 맞춤 상담' 전환 (iframe은 열 때마다 새로 불러와 방금 신청한 정보를 인식)
+function showPane(p, anchor) {
+  const c = p === 'consult';
+  document.querySelector('main').classList.toggle('hide', c); $('#paneConsult').classList.toggle('hide', !c);
+  if (c) { $('#consultFrame').src = 'consult.html?embed=1'; window.scrollTo(0, 0); }
+  else if (anchor) { const el = document.getElementById(anchor); if (el) el.scrollIntoView(); }
+}
+$('#navConsult').onclick = e => { e.preventDefault(); showPane('consult'); };
+$('#navApply').onclick = e => { e.preventDefault(); showPane('apply', 'apply'); };
+$('#navLookup').onclick = e => { e.preventDefault(); showPane('apply', 'lookup'); };
+document.querySelectorAll('.goConsult').forEach(a => a.onclick = e => { e.preventDefault(); showPane('consult'); });
 $('#dnClose').onclick = () => $('#doneDlg').close();
 $('#dnGoConsult').onclick = () => {
   try { sessionStorage.setItem('consultWho', JSON.stringify({ name: lastDone.name, phone: lastDone.phone })); } catch (e) {}
-  location.href = 'consult.html';
+  $('#doneDlg').close(); showPane('consult');
 };
 $('#dnMore').onclick = () => {        // 같은 과제 정보는 유지하고 참석자 정보만 비움
   $('#doneDlg').close();
