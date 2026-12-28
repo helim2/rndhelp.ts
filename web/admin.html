@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>설명회 관리자</title><link rel="stylesheet" href="css/app.css"></head>
-<body><header class="top"><h1>설명회 관리자</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="staff.html">현장 화면</a> <a href="report.html">상담 결과서</a></nav></header>
+<body><header class="top"><h1>설명회 관리자</h1><nav><span id="who"></span> <a href="#" id="btnLogout">로그아웃</a> <a href="staff.html">현장 화면</a> <a href="consultant.html">내 상담</a> <a href="report.html">상담 결과서</a></nav></header>
 <main><div id="gateSlot"></div>
 <div id="app" class="hide">
   <div class="tabs" id="tabs"><button data-t="sum" class="on">현황</button><button data-t="reg">신청자</button><button data-t="wl">대기자</button><button data-t="ses">회차 설정</button><button data-t="con">1:1 상담</button><button data-t="log">관리 이력</button></div>
@@ -42,7 +42,7 @@ function drawReg() {
   $('#fSess').onchange = e => { curSess = e.target.value; drawReg(); };
   const paint = () => { const q = $('#fQ').value.trim().replace(/-/g, '');
     $('#regRows').innerHTML = rows.filter(r => !q || (r.name + r.phone + r.org_name + r.id).includes(q)).map(r => `<tr>
-      <td class="mute">${esc(r.id)}</td><td>${esc(r.session_id)}</td><td>${esc(r.name)}</td><td>${esc(fmtPhone(r.phone))}</td><td>${esc(r.org_name)}${r.other_project ? ' <span class="badge closed" title="우리 법인 배정 과제가 아님">타 법인 과제</span>' : ''}</td>
+      <td class="mute">${esc(r.id)}</td><td>${esc(r.session_id)}</td><td>${esc(r.name)}</td><td>${esc(fmtPhone(r.phone))}</td><td>${esc(r.org_name)}${r.other_project ? ' <span class="badge closed" title="태성회계법인 배정 과제가 아님">타 법인 과제</span>' : ''}</td>
       <td><span class="badge ${r.status === 'CONFIRMED' ? 'open' : 'closed'}">${r.status === 'CONFIRMED' ? '신청완료' : '취소'}</span></td><td>${esc(r.memo)}</td>
       <td style="white-space:nowrap">${r.status === 'CONFIRMED' ? `<button class="small ghost" data-a="move" data-id="${esc(r.id)}">회차 변경</button> <button class="small ghost" data-a="memo" data-id="${esc(r.id)}">비고</button> <button class="small danger" data-a="cancel" data-id="${esc(r.id)}">취소</button>` : ''}</td></tr>`).join('');
     $$('#regRows button').forEach(b => b.onclick = () => regAction(b.dataset.a, b.dataset.id)); };
